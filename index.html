@@ -1618,33 +1618,64 @@ body.controls-seen .hint-block { opacity: 0; visibility: hidden; }
 body.touch-mode #prompt { bottom: 30%; max-width: 72%; }
 body.touch-mode #toasts { bottom: auto; top: 34%; max-width: 54%; }
 
-/* ---------- 竖屏：画布铺满宽度，上下黑边 ---------- */
+/* ---------- 竖屏：掌机 / 监视器版式 ----------
+   画面带贴顶（状态栏下方），width:100vw × height:56.25vw，不再垂直居中；
+   #hud / #vhs / #fear / #hide-view / #cutscene 与画布共用同一个盒子；
+   摇杆与按钮下移到画面下方的控制区（deck），避开安全区。
+   本块只在 (orientation: portrait) 下生效，横屏与桌面端不受任何影响。 */
 @media (orientation: portrait) {
   #stage {
+    --band-top: env(safe-area-inset-top, 0px);
+    --band-h: 56.25vw;
+    --deck-top: calc(env(safe-area-inset-top, 0px) + 56.25vw);
     width: 100vw; height: 100vh; height: 100dvh;
     margin: 0; box-shadow: none;
+    /* 画面下方的黑区：屏幕下沿的冷色余光 + 极淡扫描线纹理 + 竖向暗渐变 */
+    background:
+      radial-gradient(90% 42% at 50% 22%, rgba(32,46,43,.42) 0%, rgba(14,20,19,.18) 46%, rgba(0,0,0,0) 72%),
+      repeating-linear-gradient(0deg, rgba(216,209,189,.018) 0 1px, transparent 1px 4px),
+      linear-gradient(180deg, #070b0a 0%, #050807 42%, #030505 100%);
   }
+  /* 画布：贴顶，不垂直居中 */
   #view {
-    top: 50%; left: 0; right: auto; bottom: auto;
-    width: 100vw; height: 56.25vw;
-    transform: translateY(-50%);
+    top: var(--band-top); left: 0; right: auto; bottom: auto;
+    width: 100vw; height: var(--band-h);
+    transform: none;
+    box-shadow: 0 0 0 1px rgba(216,209,189,.08), 0 16px 36px rgba(0,0,0,.55);
   }
+  /* HUD 与画面同盒，不再越出画面带 */
   #hud {
-    inset: 0 0 auto 0; top: 50%; height: 56.25vw;
-    transform: translateY(-50%);
+    top: var(--band-top); left: 0; right: 0; bottom: auto;
+    height: var(--band-h);
+    transform: none;
+    overflow: hidden;
   }
+  /* 扫描线 / 恐惧 / 潜行层与画面同盒 */
   #vhs, #fear, #hide-view {
-    top: 50%; bottom: auto; height: 56.25vw;
-    transform: translateY(-50%);
+    top: var(--band-top); bottom: auto; height: var(--band-h);
+    transform: none;
   }
-  #prompt { bottom: 30%; }
-  #subtitle { bottom: 8%; font-size: clamp(11px, 3vw, 15px); }
-  #toasts { top: 55%; bottom: auto; }
-  #breath-wrap { bottom: 20%; }
+  /* 摇杆：放在画面下方的空白区，重心靠上，不贴屏幕底 */
+  #touch-stick {
+    top: calc(var(--deck-top) + 17% + 8px);
+    bottom: auto;
+    left: calc(18px + env(safe-area-inset-left, 0px));
+    width: clamp(96px, 26vw, 128px);
+    height: clamp(96px, 26vw, 128px);
+  }
+  /* 六个按钮：同一控制区，右侧留安全区 */
+  #touch-actions {
+    top: calc(var(--deck-top) + 17%);
+    bottom: auto;
+    right: calc(14px + env(safe-area-inset-right, 0px));
+  }
+  /* 系统工具从画布角上移到控制区右上，避免压住体力/电量 */
   #sys-tools {
-    top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px));
-    transform: none; flex-direction: row;
+    top: calc(var(--deck-top) + 10px);
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    transform: none; flex-direction: row; gap: 8px;
   }
+  #sys-tools .sys-btn { width: 44px; height: 44px; font-size: 17px; }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   body.touch-mode .objective-block { margin-bottom: 126px; }
@@ -1835,10 +1866,11 @@ body.touch-mode { overscroll-behavior: none; touch-action: none; }
 #touch-look, #touch-stick, #touch-actions, .touch-btn { -webkit-user-select: none; user-select: none; }
 #settings-panel, #rotate-hint, #fatal-panel { -webkit-overflow-scrolling: touch; }
 @media (orientation: portrait) {
-  #touch-actions { grid-template-columns: repeat(3, minmax(46px, 58px)); gap: 6px; }
-  .touch-btn { min-height: 46px; }
-  .touch-btn b { font-size: 13px; }
-  .touch-btn span { font-size: 9px; }
+  /* 竖屏控制区更宽裕：三列按钮，单键高度 ≥44px（实际 56px） */
+  #touch-actions { grid-template-columns: repeat(3, minmax(52px, 62px)); gap: 8px; }
+  .touch-btn { min-height: 56px; border-radius: 10px; }
+  .touch-btn b { font-size: 15px; }
+  .touch-btn span { font-size: 10px; }
 }
 
 /* ---------- HUD V2：终端四角 + 纸层 ---------- */
@@ -2110,6 +2142,228 @@ body.map-instant #map .map-head,
 body.map-instant #map .map-foot { transition: none !important; }
 body.map-instant #map .map-pulse.on { animation: none; opacity: .92; }
 body.map-instant #sys-tools { transition: none !important; }
+
+/* ============================================================
+   竖屏版式（二）：219px 画面带里的 HUD 压缩 / 过场层 / 全屏兜底
+   只在 (orientation: portrait) 下生效；放在样式表末尾，
+   用于覆盖前面的 HUD V2、过场与全屏基础规则。
+   ============================================================ */
+@media (orientation: portrait) {
+  :root { --touch-opacity: .86; }
+
+  /* ---------- HUD 顶栏：压缩字号与间距，三块（REC / 房间 / 电量体力）都塞进带子 ---------- */
+  #hud { font-size: 9px; letter-spacing: .03em; }
+  #hud .hud-top {
+    top: 6px;
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    gap: 6px;
+    align-items: flex-start;
+  }
+  #hud .hud-top > * { min-width: 0; }
+  #hud .rec-block { gap: 4px; padding-left: 7px; }
+  #hud .rec-dot { width: 5px; height: 5px; }
+  #hud .rec-label { font-size: 6px; letter-spacing: .2em; }
+  #hud .rec-clock { font-size: 11px; letter-spacing: .02em; }
+  #hud .rec-date { font-size: 6px; letter-spacing: .06em; margin-left: 3px; }
+
+  /* 房间名恢复显示（基础规则在窄屏把它藏了），单行省略 */
+  #hud .room-block {
+    display: block;
+    max-width: 34%;
+    overflow: hidden;
+    padding: 0 2px;
+    background: none; border: 0; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  #hud .room-block b {
+    font-size: 9px; line-height: 1.25; letter-spacing: .16em; font-weight: 400;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #hud .room-block span {
+    display: block; font-size: 5.5px; line-height: 1.3; letter-spacing: .12em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #hud .room-via { font-size: 5.5px; line-height: 1.3; margin-top: 1px; letter-spacing: .1em; }
+
+  #hud .hud-right { gap: 7px; }
+  #hud .hud-stat { min-width: 0; }
+  #hud .hud-stat label { font-size: 6px; letter-spacing: .16em; margin-bottom: 2px; }
+  #hud .bat-row span { font-size: 9px; letter-spacing: .04em; }
+  #hud .bar { height: 4px; margin-top: 2px; }
+  #hud .inv-line { font-size: 6px; gap: 5px; margin-top: 3px; letter-spacing: .06em; }
+
+  /* ---------- 任务卡：收进画面带，绝不越出画布 ---------- */
+  #hud .hud-bottom {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    bottom: 6px;
+    align-items: flex-end;
+  }
+  #hud .objective-block {
+    max-width: 70%;
+    padding: 5px 8px 6px;
+    transform: none;              /* 去掉基础版的 -0.45deg 旋转，避免卡角越界 */
+    box-shadow: 0 4px 12px rgba(0,0,0,.5);
+  }
+  #hud .objective-block label { font-size: 6px; letter-spacing: .22em; margin-bottom: 1px; }
+  #hud .objective-block #objective-text {
+    font-size: 9px; line-height: 1.45; letter-spacing: .01em;
+    max-height: 4.35em; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  }
+  #hud .hint-block { display: none; }
+
+  /* 交互提示：压在任务卡上方，不再挤在画面中央 */
+  #hud #prompt {
+    top: auto; bottom: 66px;
+    padding: 3px 8px;
+    border-width: 1px;
+    font-size: 9px; line-height: 1.35; letter-spacing: .04em;
+    max-width: 74%; white-space: normal;
+    max-height: 2.7em; overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0,0,0,.6);
+  }
+  /* 字幕：交互提示上方一档（底部锚定，长字幕最多两行） */
+  #hud #subtitle {
+    top: auto; bottom: 96px;
+    width: min(88%, 760px);
+    font-size: 10px; line-height: 1.5;
+    max-height: 3.3em; overflow: hidden;
+  }
+  /* 提示条：顶栏正下方一条，与字幕/提示错开 */
+  #hud #toasts {
+    top: 36px; bottom: auto;
+    left: calc(9px + env(safe-area-inset-left, 0px));
+    max-width: 64%; gap: 3px;
+  }
+  #hud #toasts .toast { font-size: 8px; line-height: 1.4; padding: 3px 6px; }
+
+  /* 呼吸条：与任务卡同一行、靠右 */
+  #hud #breath-wrap {
+    top: auto; bottom: 6px;
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    width: 22%;
+  }
+  #hud #breath-wrap label { font-size: 6px; letter-spacing: .12em; margin-bottom: 2px; }
+  #hud #breath-bar { height: 4px; }
+  #hud #crosshair { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; }
+
+  /* ---------- 过场层：与画面同盒（暗底只覆盖监视器区域） ---------- */
+  #cutscene {
+    top: var(--band-top); left: 0; right: 0; bottom: auto;
+    height: var(--band-h);
+  }
+  /* 过场期间 HUD 让位：219px 的带子里放不下两套文字；
+     老内核不支持 :has() 时只是继续显示 HUD，不影响布局。 */
+  #stage:has(#cutscene.show) #hud { opacity: 0 !important; }
+
+  #cutscene .cs-inner { padding: 4% 6%; }
+  #cutscene .cs-line { font-size: 12px; line-height: 1.85; letter-spacing: .04em; }
+  #cutscene .cs-line:first-child { font-size: 9px; letter-spacing: .18em; }
+  #cutscene .cs-hint { bottom: 3px; font-size: 7px; letter-spacing: .16em; }
+  #cutscene .cs-sub { bottom: 10%; width: min(88%, 760px); font-size: 11px; line-height: 1.55; }
+  #cutscene .cs-paper { width: 88%; padding: 14px 16px; transform: rotate(-.35deg) translateY(8px) scale(.99); }
+  #cutscene .cs-paper.show { transform: rotate(-.35deg) translateY(0) scale(1); }
+  #cutscene .cs-paper-kicker { font-size: 7px; letter-spacing: .24em; margin-bottom: .6em; }
+  #cutscene .cs-paper-title { font-size: 16px; }
+  #cutscene .cs-paper-rule { margin: .55em 0; }
+  #cutscene .cs-paper-line { font-size: 11px; line-height: 1.55; }
+  #cutscene .cs-paper-foot { font-size: 7px; letter-spacing: .16em; margin-top: .7em; }
+
+  /* 触屏用不到键盘提示，竖屏隐藏 */
+  .touch-look-label { display: none; }
+
+  /* ---------- 全屏兜底：竖屏全屏时仍按“画面带贴顶”排版 ---------- */
+  #stage:fullscreen {
+    background:
+      radial-gradient(90% 42% at 50% 22%, rgba(32,46,43,.42) 0%, rgba(14,20,19,.18) 46%, rgba(0,0,0,0) 72%),
+      repeating-linear-gradient(0deg, rgba(216,209,189,.018) 0 1px, transparent 1px 4px),
+      linear-gradient(180deg, #070b0a 0%, #050807 42%, #030505 100%);
+  }
+  #stage:fullscreen #view {
+    top: var(--band-top); left: 0; right: auto; bottom: auto;
+    width: 100vw; height: var(--band-h);
+    transform: none;
+  }
+}
+
+/* ---------- 竖屏控制区：任务卡下移到大黑区，摇杆与按钮落在底部拇指区 ----------
+   上面那块版式把 HUD 全挤在 219px 的画面带里，下方剩一大片空黑；
+   这里把任务卡单独拿出来放到画面下方（字号能放大、不再被截成 3 行小字），
+   摇杆/按钮落到底部拇指自然位置，画面带与下方之间补一条分隔线。 */
+@media (orientation: portrait) {
+  /* 任务卡脱离画面带的裁剪：fixed 定位到底部控制区上方，
+     画面与任务卡之间那段黑就是"上下黑边"，看着像播放器而不是空洞 */
+  #hud { overflow: visible; }
+  #hud .hud-bottom {
+    position: fixed;
+    top: auto;
+    bottom: calc(200px + env(safe-area-inset-bottom, 0px));
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    display: block;
+  }
+  #hud .objective-block {
+    max-width: 100%;
+    padding: 7px 10px 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.55);
+  }
+  #hud .objective-block label { font-size: 8px; letter-spacing: .2em; margin-bottom: 2px; }  #hud .objective-block #objective-text {
+    font-size: 12px; line-height: 1.5;
+    max-height: 4.6em; -webkit-line-clamp: 3;
+  }
+  /* 标题页 / 阅读 / 结算等覆盖层打开时，这张卡不要在纸上留个半透明色块 */
+  body.overlay-open #hud .hud-bottom { display: none; }
+  /* 摇杆 / 六个按钮 / 系统按钮：底部拇指区 */
+  #touch-stick {
+    top: auto;
+    bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  }
+  #touch-actions {
+    top: auto;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  #sys-tools {
+    top: calc(var(--deck-top) + 12px);
+    bottom: auto;
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    flex-direction: row;
+  }
+  /* 画面带与下方控制区之间的一条极淡分隔线 */
+  #stage::after {
+    content: "";
+    position: absolute; left: 0; right: 0;
+    top: calc(var(--band-top) + var(--band-h));
+    height: 1px;
+    background: linear-gradient(90deg,
+      rgba(216,209,189,0) 0%,
+      rgba(216,209,189,.20) 18%,
+      rgba(216,209,189,.26) 50%,
+      rgba(216,209,189,.20) 82%,
+      rgba(216,209,189,0) 100%);
+    pointer-events: none;
+    z-index: 11;
+  }
+}
+
+/* ---------- 竖屏超窄屏（≤350px，如 320×568）：摇杆与按钮不重叠 ---------- */
+@media (orientation: portrait) and (max-width: 350px) {
+  #touch-stick {
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    width: 88px; height: 88px;
+  }
+  #touch-actions {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    grid-template-columns: repeat(3, minmax(44px, 54px));
+    gap: 6px;
+  }
+  .touch-btn { min-height: 50px; }
+  .touch-btn b { font-size: 14px; }
+  #sys-tools .sys-btn { width: 40px; height: 40px; font-size: 16px; }
+  /* 超窄带子里只保留最新一条提示，给字幕/交互提示让位 */
+  #hud #toasts .toast:not(:last-child) { display: none; }
+}
 </style>
 </head>
 <body>
@@ -14597,7 +14851,12 @@ function updateGhost(dt) {
     touch.lookX = e.clientX;
     var dy2 = e.clientY - (touch.lookY == null ? e.clientY : touch.lookY);
     touch.lookY = e.clientY;
-    if (G.GAME && G.GAME.mouseMove) G.GAME.mouseMove(dx * 2.4 * settings.sens, -dy2 * 2.4 * settings.sens);
+    // dx/dy2 是手指位移（clientX/Y 单位是 CSS px，与 devicePixelRatio 无关），语义等同于桌面端
+    // e.movementX/e.movementY：正值 = 向右 / 向下。mouseMove 内部是 pitch -= dy * 0.62，
+    // 所以手指上滑（dy2 < 0）会让 pitch 增大 = 抬头，与桌面「鼠标下移=低头」一致。
+    // 纵向不再乘 2.4：pitch 只有 ±49.5（≈±24°），乘 2.4 时手指移动 33 CSS px 就顶到俯仰上限；
+    // 去掉后整段行程约 80 CSS px，纵向角速度≈0.32°/px 与横向 0.29°/px 基本一致。
+    if (G.GAME && G.GAME.mouseMove) G.GAME.mouseMove(dx * 2.4 * settings.sens, dy2 * settings.sens);
   }
 
   function onLookUp(e) {
