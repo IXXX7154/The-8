@@ -34,6 +34,8 @@ button { font: inherit; color: inherit; }
   position: relative;
   width: min(100vw, 177.78vh);
   height: min(56.25vw, 100vh);
+  width: min(100vw, 177.78dvh);   /* 移动端用动态视口高度：地址栏收起/展开都不会把底边顶出屏幕 */
+  height: min(56.25vw, 100dvh);
   margin: 0 auto;
   overflow: hidden;
   background: #000;
@@ -1829,7 +1831,7 @@ body.touch-mode .title-touch-note { display: block; }
 body.touch-mode .title-controls { display: none; }
 body.touch-mode #rotate-hint { touch-action: manipulation; }
 body.touch-mode, body.touch-mode * { -webkit-tap-highlight-color: transparent; }
-body.touch-mode { overscroll-behavior: none; }
+body.touch-mode { overscroll-behavior: none; touch-action: none; }
 #touch-look, #touch-stick, #touch-actions, .touch-btn { -webkit-user-select: none; user-select: none; }
 #settings-panel, #rotate-hint, #fatal-panel { -webkit-overflow-scrolling: touch; }
 @media (orientation: portrait) {
@@ -14221,21 +14223,36 @@ function updateGhost(dt) {
   /* 把 #view 强制拉到 #stage 的实测尺寸（内联样式，优先级高于任何样式表）。 */
   /* 舞台自适应：按窗口算 16:9 的舞台尺寸并写成内联样式，
      脚本自己决定，不再依赖任何 vw/vh 计算。 */
-  /* 兜底自适应：若舞台/画布被外部样式压成小尺寸，用 transform 放大到窗口。
-     先量出来，再按整数比例缩放并居中，避免任何 vw/vh 依赖。 */
+  /* 兜底自适应：只在 CSS 真的失手（画布比窗口还大）时才接管。
+     量之前必须清掉上一次自己写的内联样式 —— 否则竖屏 CSS 的 top:50% 会和
+     上一次留下的 translate 叠加，把画布推到屏幕下方（手机上“画幅超出屏幕”就是这个原因）。 */
   function fitCanvas() {
     try {
-      var st = document.getElementById('stage');
-      if (!st || !canvas) return;
+      if (!canvas) return;
       var W = window.innerWidth || 1280, H = window.innerHeight || 720;
+      canvas.style.position = '';
+      canvas.style.left = '';
+      canvas.style.top = '';
+      canvas.style.width = '';
+      canvas.style.height = '';
+      canvas.style.transform = '';
       var c = canvas.getBoundingClientRect();
       if (!c.width || !c.height) return;
+      /* CSS 已经把它摆进窗口了：保持原样，只同步缓冲区尺寸 */
+      if (c.width <= W + 1 && c.height <= H + 1 && c.left >= -1 && c.top >= -1) {
+        applyQuality();
+        return;
+      }
       var k = Math.min(W / c.width, H / c.height);
       if (!isFinite(k) || k <= 0) return;
       var dx = Math.round((W - c.width * k) / 2), dy = Math.round((H - c.height * k) / 2);
+      canvas.style.width = Math.round(c.width) + 'px';
+      canvas.style.height = Math.round(c.height) + 'px';
+      canvas.style.position = 'fixed';
+      canvas.style.left = '0';
+      canvas.style.top = '0';
       canvas.style.transformOrigin = 'top left';
       canvas.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + k.toFixed(4) + ')';
-      canvas.style.position = 'fixed';
       applyQuality();
     } catch (e) {}
   }
@@ -14663,6 +14680,8 @@ function updateGhost(dt) {
     fitCanvas();
     setInterval(fitCanvas, 500);
     window.addEventListener('resize', fitCanvas);
+    /* 手机浏览器地址栏收放时 visualViewport 会变，但 window.resize 不一定触发 */
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fitCanvas);
     window.addEventListener('resize', function () {
       if (!isPortrait()) hideRotateHint();
     });
