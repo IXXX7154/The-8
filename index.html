@@ -41,6 +41,7 @@ button { font: inherit; color: inherit; }
   background: #000;
   box-shadow: 0 0 80px rgba(0,0,0,.9);
   isolation: isolate;
+  container-type: size;           /* 让 HUD 用 cqw 按"游戏画面宽度"缩放，而不是按窗口宽度 */
 }
 #view {
   position: absolute;
@@ -86,6 +87,9 @@ button { font: inherit; color: inherit; }
   position: absolute; inset: 0; z-index: 10; pointer-events: none;
   opacity: 0; transition: opacity .35s ease;
   font-size: clamp(8px, 1.1vw, 13px);
+  /* 字号跟"游戏画面"走而不是跟窗口走：窗口比 16:9 更宽时画面两侧有大黑边，
+     用 vw 算会让 HUD 相对画面明显偏大（宽扁窗口下尤其明显）。不支持容器查询时退回上面那行。 */
+  font-size: clamp(8px, 1.35cqw, 13px);
   letter-spacing: .06em;
   text-shadow: 0 1px 2px rgba(0,0,0,.9);
 }
@@ -1413,6 +1417,8 @@ body.no-subs #subtitle{display:none !important;}
 }
 #hud {
   font-size: clamp(12px, 1.5vw, 19px);
+  /* 跟画面宽度缩放：窗口比 16:9 宽时画面两侧有黑边，用 vw 会让 HUD 相对画面明显偏大 */
+  font-size: clamp(12px, 1.5cqw, 19px);
   letter-spacing: .05em;
   text-shadow: 0 1px 0 #000, 0 0 4px rgba(0,0,0,.95), 0 2px 10px rgba(0,0,0,.9);
 }
@@ -1490,6 +1496,7 @@ body.no-subs #subtitle{display:none !important;}
   border: 2px solid rgba(236, 226, 202, .62);
   background: rgba(3, 6, 5, .9);
   font-size: clamp(14px, 1.75vw, 23px);
+  font-size: clamp(14px, 2.1cqw, 23px);   /* 跟画面宽度走，宽扁窗口里不再显得过大 */
   font-weight: 600;
   letter-spacing: .08em;
   color: #fff8e5;
@@ -1500,7 +1507,7 @@ body.no-subs #subtitle{display:none !important;}
   box-shadow: 0 4px 26px rgba(0,0,0,.72);
 }
 #prompt.visible { opacity: 1; }
-#subtitle { font-size: clamp(13px, 1.5vw, 20px); text-shadow: 0 2px 6px #000, 0 0 18px rgba(0,0,0,.95), 0 1px 0 #000; }
+#subtitle { font-size: clamp(13px, 1.5vw, 20px); font-size: clamp(13px, 1.7cqw, 20px); text-shadow: 0 2px 6px #000, 0 0 18px rgba(0,0,0,.95), 0 1px 0 #000; }
 #toasts { bottom: 14%; font-size: 1em; }
 .toast { background: rgba(6, 9, 7, .9); border-left-width: 3px; text-shadow: 0 1px 2px #000; }
 #breath-wrap {
@@ -1547,7 +1554,7 @@ body.touch-mode .lock-hint { display: none !important; }
 
 /* ---------- 触屏控制 ---------- */
 #touch-ui {
-  position: absolute; inset: 0; z-index: 14;
+  position: fixed; inset: 0; z-index: 14;
   display: none; pointer-events: none;
   opacity: 0; transition: opacity .25s ease;
 }
@@ -1863,6 +1870,22 @@ body.touch-mode .title-controls { display: none; }
 body.touch-mode #rotate-hint { touch-action: manipulation; }
 body.touch-mode, body.touch-mode * { -webkit-tap-highlight-color: transparent; }
 body.touch-mode { overscroll-behavior: none; touch-action: none; }
+
+/* 触屏层按窗口定位（它在 #stage 外面了）：画面比窗口窄时，摇杆/按钮自然落进左右黑边。
+   横屏时把任务卡让开左下摇杆，靠到摇杆右侧，别浮在画面中间。 */
+@media (orientation: landscape) {
+  body.touch-mode .hud-bottom {
+    left: calc(150px + env(safe-area-inset-left, 0px));
+  }
+  body.touch-mode .objective-block {
+    max-width: 42%;
+    margin-bottom: 0;
+  }
+}
+/* 触屏开局那条「WASD 移动…」提示挪到顶部，别和任务卡叠在一起 */
+@media (orientation: landscape) and (max-height: 620px) {
+  body.touch-mode #toasts { top: 52px; bottom: auto; }
+}
 #touch-look, #touch-stick, #touch-actions, .touch-btn { -webkit-user-select: none; user-select: none; }
 #settings-panel, #rotate-hint, #fatal-panel { -webkit-overflow-scrolling: touch; }
 @media (orientation: portrait) {
@@ -2434,32 +2457,6 @@ body.map-instant #sys-tools { transition: none !important; }
     <button id="btn-fullscreen" class="sys-btn" type="button" title="全屏" aria-label="全屏">⛶</button>
   </div>
 
-  <div id="touch-ui" aria-hidden="true">
-    <div id="touch-look" class="touch-look" aria-hidden="true">
-      <span class="touch-look-label">滑动转向</span>
-    </div>
-    <div id="touch-stick" class="touch-stick" role="group" aria-label="移动摇杆">
-      <div class="touch-stick-ring"></div>
-      <div id="touch-stick-knob" class="touch-stick-knob"></div>
-    </div>
-    <div id="touch-actions" class="touch-actions">
-      <button class="touch-btn primary" type="button" data-touch-tap="KeyE"><b>E</b><span>调查</span></button>
-      <button class="touch-btn" type="button" data-touch-tap="KeyF"><b>F</b><span>手电</span></button>
-      <button class="touch-btn" type="button" data-touch-tap="Tab"><b>Tab</b><span>背包</span></button>
-      <button class="touch-btn" type="button" data-touch-hold="ShiftLeft"><b>Shift</b><span>奔跑</span></button>
-      <button class="touch-btn" type="button" data-touch-hold="ControlLeft"><b>Ctrl</b><span>蹲下</span></button>
-      <button class="touch-btn" type="button" data-touch-tap="Escape"><b>Esc</b><span>暂停</span></button>
-    </div>
-  </div>
-
-  <div id="rotate-hint" class="rotate-hint" aria-hidden="true">
-    <div class="rotate-hint-box" role="dialog" aria-modal="true" aria-labelledby="rotate-title">
-      <b id="rotate-title">建议横屏游玩</b>
-      <span>横屏能获得更大的画面与操作区域。触屏操作：左侧摇杆移动，右侧滑动转向，右下按钮交互。</span>
-      <button id="rotate-dismiss" class="btn primary" type="button">知道了</button>
-    </div>
-  </div>
-
   <div id="settings-panel" aria-hidden="true">
     <div class="settings-box" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="inv-kicker">SYSTEM · V1.3</div>
@@ -2522,6 +2519,35 @@ body.map-instant #sys-tools { transition: none !important; }
   </div>
 
   <div id="overlay"></div>
+</div>
+
+<!-- 触屏控制层放在 #stage 之外：它按"窗口"定位，画面比窗口窄（两侧有黑边）时，
+     摇杆和按钮就能落进黑边，不会压在游戏画面上；#stage 的 overflow:hidden 也裁不到它。 -->
+<div id="touch-ui" aria-hidden="true">
+  <div id="touch-look" class="touch-look" aria-hidden="true">
+    <span class="touch-look-label">滑动转向</span>
+  </div>
+  <div id="touch-stick" class="touch-stick" role="group" aria-label="移动摇杆">
+    <div class="touch-stick-ring"></div>
+    <div id="touch-stick-knob" class="touch-stick-knob"></div>
+  </div>
+  <div id="touch-actions" class="touch-actions">
+    <button class="touch-btn primary" type="button" data-touch-tap="KeyE"><b>E</b><span>调查</span></button>
+    <button class="touch-btn" type="button" data-touch-tap="KeyF"><b>F</b><span>手电</span></button>
+    <button class="touch-btn" type="button" data-touch-tap="Tab"><b>Tab</b><span>背包</span></button>
+    <button class="touch-btn" type="button" data-touch-hold="ShiftLeft"><b>Shift</b><span>奔跑</span></button>
+    <button class="touch-btn" type="button" data-touch-hold="ControlLeft"><b>Ctrl</b><span>蹲下</span></button>
+    <button class="touch-btn" type="button" data-touch-tap="Escape"><b>Esc</b><span>暂停</span></button>
+  </div>
+</div>
+
+<!-- 横屏提示也要压在触屏层之上，所以同样放在 #stage 外面 -->
+<div id="rotate-hint" class="rotate-hint" aria-hidden="true">
+  <div class="rotate-hint-box" role="dialog" aria-modal="true" aria-labelledby="rotate-title">
+    <b id="rotate-title">建议横屏游玩</b>
+    <span>横屏能获得更大的画面与操作区域。触屏操作：左侧摇杆移动，右侧滑动转向，右下按钮交互。</span>
+    <button id="rotate-dismiss" class="btn primary" type="button">知道了</button>
+  </div>
 </div>
 
 <noscript><p style="color:#d8d1bd;font-family:monospace;padding:2em;">请启用 JavaScript 以运行《第八页》。</p></noscript>
